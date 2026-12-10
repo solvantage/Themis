@@ -6,6 +6,7 @@ instrument, a venue, an engine or a project: those are a project's parameters.
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +54,7 @@ pack = register(Pack(
 
 
 _SEALED: list[tuple[Any, bool]] = []  # the last few manifests asked about, and whether they seal a window
+_SEALED_LOCK = threading.RLock()  # rules run in threads: one reads the seals, the rest wait for its answer
 
 
 def _seals_a_window(manifest: Any) -> bool:
@@ -61,15 +63,16 @@ def _seals_a_window(manifest: Any) -> bool:
     The seals are read from the disk, so the answer is kept for the last few manifests asked about:
     the core asks once for every rule of a run.
     """
-    for held, answer in _SEALED:
-        if held is manifest:
-            return answer
-    table, root = manifest.table("trading"), Path(manifest.root)
-    found = [path.relative_to(root).as_posix() for pattern in data.studies_patterns(table.get("work"))
-             for seal in SEAL for path in root.glob(f"{pattern.strip('/')}/{seal}") if path.is_file()]
-    answer = bool(data.collect(manifest, found, data.reader(root)).sealed())
-    _SEALED[:] = [(manifest, answer), *_SEALED[:7]]
-    return answer
+    with _SEALED_LOCK:
+        for held, answer in _SEALED:
+            if held is manifest:
+                return answer
+        table, root = manifest.table("trading"), Path(manifest.root)
+        found = [path.relative_to(root).as_posix() for pattern in data.studies_patterns(table.get("work"))
+                 for seal in SEAL for path in root.glob(f"{pattern.strip('/')}/{seal}") if path.is_file()]
+        answer = bool(data.collect(manifest, found, data.reader(root)).sealed())
+        _SEALED[:] = [(manifest, answer), *_SEALED[:7]]
+        return answer
 
 
 def _defaults(manifest: Any) -> dict[str, dict[str, Any]]:

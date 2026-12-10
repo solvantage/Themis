@@ -347,7 +347,8 @@ def stage_preflight(root: Path, index: Path, *, dry_run: bool) -> tuple[str, str
 def stage_test(root: Path, work: Path) -> dict[str, int]:
     report = work / "junit.xml"
     done = run(
-        ["uv", "run", "--locked", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={report}"],
+        ["uv", "run", "--locked", "pytest", "-q", "-n", "auto", "--dist", "worksteal", "-p", "no:cacheprovider",
+         f"--junitxml={report}"],
         cwd=root,
     )
     if not report.exists():

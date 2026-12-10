@@ -778,3 +778,74 @@ def _(world: World) -> None:
 @proof("timeline/plans-listed", "patterns that match no plan", expect="refuse", contains="no file matches plans")
 def _(world: World) -> None:
     _recorded(world, setup=LISTED.replace("plans/active/*.md", "plans/open/*.md"))
+
+
+# -- timeline/plans-finished --------------------------------------------------------------------
+
+
+@rule(
+    "timeline/plans-finished",
+    "An open plan has at least one row that is not finished.",
+    params=(PLANS, CLOSED),
+    requires=("plans",),
+    learned="Eight finished plans sat among the open ones for up to three weeks, each still linked from its Done "
+            "row, so the open list no longer said what was open.",
+)
+def plans_finished(ctx: Context) -> None:
+    opened = _rows(ctx)
+    if opened is None:
+        return
+    page, states, rows, _ = opened
+    plans = sorted({name for pattern in ctx.param("plans") for name in ctx.files(pattern)} - {page})
+    if not plans:
+        ctx.refuse("no file matches plans, so there is no open plan to look for", where=MANIFEST_FILE,
+                   fix="correct the patterns under plans")
+        return
+    closed = ctx.param("closed")
+    for plan in plans:
+        theirs = [row for row in rows if plan in row.linked]
+        if not theirs or paths.matches_any(plan, closed):
+            continue  # a plan no row links is timeline/plans-listed's to name
+        if all(states.get(row.state or "", {}).get("finished") for row in theirs):
+            last = max(theirs, key=lambda row: row.line)
+            ctx.breach(f"the open plan {plan} is linked only from finished rows (the last: line {last.line}, "
+                       f"**{last.state}**)", where=page, line=last.line,
+                       fix="move the plan out of the open plans, or give it the row of its next step")
+    for entry in closed:
+        if not any(paths.matches(plan, entry) for plan in plans):
+            ctx.refuse(f"closed names {entry}, which matches no open plan", where=MANIFEST_FILE,
+                       fix="take it out of closed")
+
+
+FINISHED = """
+    [rules."timeline/plans-finished"]
+    plans = ["plans/active/*.md"]
+"""
+
+
+@proof("timeline/plans-finished", "every open plan has a row still open, and the one with only Done rows is closed",
+       expect="pass")
+def _(world: World) -> None:
+    _recorded(world, setup=FINISHED + 'closed = ["plans/active/dashboard.md"]\n')
+
+
+@proof("timeline/plans-finished", "a plan whose only row is Done", expect="fail",
+       contains="the open plan plans/active/dashboard.md is linked only from finished rows")
+def _(world: World) -> None:
+    _recorded(world, setup=FINISHED)
+
+
+@proof("timeline/plans-finished", "a plan with a Decided row and a Planned one is still open", expect="pass")
+def _(world: World) -> None:
+    _recorded(world, swap=("[dashboard](active/dashboard.md)", "[money](active/money.md)"), setup=FINISHED)
+
+
+@proof("timeline/plans-finished", "a closed plan that is no longer there", expect="refuse",
+       contains="closed names plans/active/gone.md, which matches no open plan")
+def _(world: World) -> None:
+    _recorded(world, setup=FINISHED + 'closed = ["plans/active/dashboard.md", "plans/active/gone.md"]\n')
+
+
+@proof("timeline/plans-finished", "patterns that match no plan", expect="refuse", contains="no file matches plans")
+def _(world: World) -> None:
+    _recorded(world, setup=FINISHED.replace("plans/active/*.md", "plans/open/*.md"))

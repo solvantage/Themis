@@ -9,6 +9,7 @@ read as a pass.
 from __future__ import annotations
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -135,11 +136,15 @@ def run(manifest: Manifest, *, changed: list[str] | None = None, only: set[str] 
             findings=tuple(Finding("refusal", problem, where="themis.toml") for problem in manifest.problems),
         ))
         return report
-    for rule in sorted(manifest.active_rules(), key=lambda rule: rule.id):
-        if only is None or rule.id in only:
-            report.results.append(run_rule(rule, manifest))
-    for table in manifest.external:
-        check = external.Check.from_table(table)
-        if only is None or check.id in only:
-            report.results.append(run_external(check, manifest.root, changed))
+    checks = [external.Check.from_table(table) for table in manifest.external]
+    checks = [check for check in checks if only is None or check.id in only]
+    # The external checks are processes of their own: each starts at once and runs while the rules
+    # do, then joins the report in its own place, so the report reads as a run one by one would.
+    with ThreadPoolExecutor(max_workers=max(1, len(checks)), thread_name_prefix="themis-ext") as pool:
+        pending = [pool.submit(run_external, check, manifest.root, changed) for check in checks]
+        rules = [rule for rule in sorted(manifest.active_rules(), key=lambda rule: rule.id)
+                 if only is None or rule.id in only]
+        with ThreadPoolExecutor(max_workers=8, thread_name_prefix="themis-rule") as rule_pool:
+            report.results.extend(rule_pool.map(lambda rule: run_rule(rule, manifest), rules))
+        report.results.extend(job.result() for job in pending)
     return report

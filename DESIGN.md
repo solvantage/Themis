@@ -205,7 +205,7 @@ rules afterwards.
 
 ## 8. The core rule catalogue
 
-Fifty-five rules in eighteen gates. Every rule returns PASS, FAIL or REFUSE. **REFUSE is the
+Fifty-seven rules in eighteen gates. Every rule returns PASS, FAIL or REFUSE. **REFUSE is the
 answer whenever the evidence is missing, unreadable or empty.** A gate that inspected nothing
 never passes.
 
@@ -317,6 +317,7 @@ standard holds, each gate's calibration row and its `--gate` name, and every com
 | `timeline/not-stale` | No row is still unstarted after its start date. | Which states are unstarted; the day of grace |
 | `timeline/waits-resolve` | A stopped row names what restarts it, and each row it waits on exists, is not finished and is not paused. | Which states wait, stop or are finished |
 | `timeline/plans-listed` | Every open plan is linked from a row. | Where open plans live, and those closed in place |
+| `timeline/plans-finished` | An open plan has at least one row that is not finished. | The same as `plans-listed` |
 
 The timeline is one table written by hand: the first under one heading of one page whose header
 names When, Task, Status, Who and Plan. `[timeline]` names the page, the heading and the
@@ -335,7 +336,9 @@ main line's tree, as a file or a folder that holds one. A day, a month or a span
 is stale once its last day is more than `grace_days` (1) behind; `today` fixes the day for a
 proof. A wait is a state's `on` rows, a stopped state's `until` rows, and an unstarted row's
 `After` rows. `plans-listed` reads every link in a row, against the files its `plans` patterns
-match, less its `closed` list.
+match, less its `closed` list. `plans-finished` reads the same files the other way: a plan every
+row of which is finished (Done, Decided, Built) has left the open plans, so the open list keeps
+saying what is open; a plan no row links is `plans-listed`'s to name.
 
 The one timeline rule that reads a trading record is the trading pack's: `live/money-gated` holds
 a row that commits money to the Gate column and to its forward run's weekly decisions
@@ -376,11 +379,14 @@ line: a stamp taken out is the hand edit the rule is for.
 | Rule | The promise | Supplied by the pack or project |
 | --- | --- | --- |
 | `layout/required-files` | Each folder of a declared kind holds the files its kind requires. | Each kind's folder pattern and the files it needs |
+| `layout/known-folders` | Every top-level folder is one the project names. | The top-level folders, as names or patterns |
 | `layout/retired-names` | No file holds a retired name, in its text or its path, but on a line allowed exactly. | The retired names, and each allowed line |
 | `layout/no-ignored-citations` | No page links or cites a path git ignores, unless a tracked index the project names lists it. | The pages, and the index |
 
 A kind is a table of `folders` (a pattern) and `files` (patterns inside each folder); a new kind,
-or a new file in a kind, is a tightening. Retired names are matched in any case, and the manifest
+or a new file in a kind, is a tightening. A top-level folder is one that holds a file git does not
+ignore, so a cache or a build folder is never read; one more name under `folders` is a weakening,
+and a name that holds no file is refused, so the list stays the project's map. Retired names are matched in any case, and the manifest
 that holds them is never read; an allowance names a file and the whole text of one line, and
 covers that line once. A page cites a path through a link, or a code span in prose that holds a
 path with a folder in it; a path is listed when the index cites it, or a folder that holds it.
