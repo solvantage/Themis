@@ -1,0 +1,32 @@
+{
+  "package": "themis-guardrails",
+  "version": "0.5.0",
+  "commit": "ac4e41f861bc9c4488b901ee71a934e8c8458033",
+  "clean_tree": true,
+  "published_at_utc": "2026-12-10T16:25:34+00:00",
+  "published_at_local": "2026-12-10T23:25:34+07:00",
+  "tests": {
+    "tests": 3245,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "passed": 3245
+  },
+  "artifacts": [
+    {
+      "file": "themis_guardrails-0.5.0-py3-none-any.whl",
+      "sha256": "42ce20a2f1f17cb9ae1e923f707f363a56b076dc8055d4b9d99934a1675e56d3",
+      "bytes": 371074
+    },
+    {
+      "file": "themis_guardrails-0.5.0.tar.gz",
+      "sha256": "98b6103959e2925bc34600df9a4a48f86702b2b5616b1d381fb98cbdc26d08ed",
+      "bytes": 546573
+    }
+  ],
+  "index": "wheelhouse",
+  "tools": {
+    "uv": "uv 0.11.21 (5aa65dd7a 2026-06-11 aarch64-apple-darwin)",
+    "python": "3.13.14"
+  }
+}
