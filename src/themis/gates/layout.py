@@ -112,6 +112,62 @@ def _(world: World) -> None:
     _tools(world, setup=KIND_SETUP)
 
 
+# -- layout/known-folders -----------------------------------------------------------------------
+
+FOLDERS = Param("folders", [str], [], "smaller",
+                "the top-level folders the project names, as names or patterns; one more is a weakening")
+
+
+@rule(
+    "layout/known-folders",
+    "Every top-level folder is one the project names.",
+    params=(FOLDERS,),
+    requires=("folders",),
+    learned="A repository's root grew to seventeen folders, six of them a tool's records, and its map named none "
+            "of the six: nobody noticed a new one arrive.",
+)
+def known_folders(ctx: Context) -> None:
+    named = ctx.param("folders")
+    found = sorted({name.split("/", 1)[0] for name in ctx.all_files if "/" in name})
+    ctx.inspect(len(found))
+    for folder in found:
+        if not paths.matches_any(folder, named):
+            ctx.breach(f"the top-level folder {folder} is not one the project names", where=folder,
+                       fix="move what it holds into a named folder, or name it under folders, with a line in "
+                           "the project's map")
+    for entry in named:
+        if not any(paths.matches(folder, entry) for folder in found):
+            ctx.refuse(f"folders names {entry}, which holds no file", where=MANIFEST_FILE,
+                       fix="take it out of folders")
+
+
+KNOWN = """
+    [rules."layout/known-folders"]
+    folders = ["docs", "tools"]
+"""
+
+
+@proof("layout/known-folders", "every top-level folder is named, and an ignored one is not read", expect="pass")
+def _(world: World) -> None:
+    _tools(world, "lint", setup=KNOWN)
+    world.write(".gitignore", "cache/\n")
+    world.write("cache/run.json", "{}\n")
+    world.commit("the project")  # a repository, so git's ignore list is read
+
+
+@proof("layout/known-folders", "a new folder at the root", expect="fail",
+       contains="the top-level folder records is not one the project names")
+def _(world: World) -> None:
+    _tools(world, "lint", setup=KNOWN)
+    world.write("records/one.json", "{}\n")
+
+
+@proof("layout/known-folders", "a named folder that is gone", expect="refuse",
+       contains="folders names scripts, which holds no file")
+def _(world: World) -> None:
+    _tools(world, "lint", setup=KNOWN.replace('"tools"]', '"tools", "scripts"]'))
+
+
 # -- layout/retired-names -----------------------------------------------------------------------
 
 NAMES = Param("names", [str], [], "larger", "the retired names: none may appear in a file's text or path, in any case")

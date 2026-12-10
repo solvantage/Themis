@@ -71,6 +71,9 @@ The rules that read a project's pages and folders take path patterns:
 [rules."layout/required-files"]
 kinds.tool = { folders = "tools/*", files = ["README.md", "*.py"] }    # each tools/ folder holds both
 
+[rules."layout/known-folders"]
+folders = ["docs", "tools", ".github"]                                 # every other top-level folder is flagged
+
 [rules."layout/retired-names"]
 names = ["old-name"]                                                   # in any case, in text or a path
 allow = [{ file = "docs/history.md", line = "Formerly old-name." }]   # the whole line, once
@@ -102,6 +105,9 @@ grace_days = 1                              # the default: a row may read Planne
 [rules."timeline/plans-listed"]
 plans = ["plans/active/*.md"]               # each open plan must be linked from a row
 closed = ["plans/active/old-explainer.md"]  # but one closed in place
+
+[rules."timeline/plans-finished"]
+plans = ["plans/active/*.md"]               # an open plan whose rows are all finished is flagged
 ```
 
 ### Standards
@@ -167,6 +173,11 @@ expect = "pass"
 
 An external check is held to the same laws as a native rule.
 
+- **It runs beside the rules.** `themis check` starts every external check at once, each its own
+  process, while the native rules run; each result then takes its place in the report, after the
+  native rules and in the manifest's order, so the report reads the same as a run one by one. A
+  check must therefore not depend on another having run first, nor write what another reads. The
+  JSON report gives each result's `seconds`, so a slow rule or check can be found.
 - **REFUSE is never a pass.** The check is REFUSE when the program cannot start, runs past its
   timeout, is stopped by a signal, returns an exit code the mapping does not name, or prints
   output its declared parser cannot read.
@@ -288,6 +299,10 @@ says what it found with `ctx.inspect()`, `ctx.breach(...)`, `ctx.refuse(...)` an
 A rule that binds from a date asks `ctx.predates(files)` (did the first of these files reach the
 main line before its `since`?) or keeps `ctx.bound(units)`, the units that do not predate it; it
 never reads the main line's dates itself.
+
+Rules run side by side, eight threads at a time, and the report still lists them in id order. So a
+rule keeps its state in `ctx` or in local names, never in a module-level name that another rule
+reads or writes; a shared cache must give the same answer if two rules fill it at once.
 
 A pack's own `work` setting, such as `[trading] work`, is one glob or a list of them, as the
 core's is: `Either(str, [str])` in its schema, read with `themis.work.patterns`, with each unit and

@@ -81,6 +81,7 @@ def _result(result: Result) -> dict[str, Any]:
         "status": result.status,
         "verdict": result.verdict.value if result.verdict else None,
         "inspected": result.inspected,
+        "seconds": round(result.seconds, 3),
         "learned": result.learned or None,
         "findings": [
             {"kind": finding.kind, "message": finding.message, "where": finding.where, "line": finding.line,
